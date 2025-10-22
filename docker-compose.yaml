@@ -1,0 +1,50 @@
+version: '3'
+services:
+  apisix-dashboard:
+    image: apache/apisix-dashboard:3.0.0-alpine
+    container_name: apisix-dashboard
+    ports:
+      - "9259:9000"  # 将容器的80端口映射到主机的8080端口
+    volumes:
+      - ./config/dashboard/conf.yaml:/usr/local/apisix-dashboard/conf/conf.yaml
+      - ./config/dashboard/schema.json:/usr/local/apisix-dashboard/conf/schema.json
+    # network_mode: host # 容器使用宿主机网络
+    networks:
+      - net-dev
+
+  apisix:
+    #image: apache/apisix:${APISIX_IMAGE_TAG:-3.1.0-debian}
+    image: apache/apisix:3.4.0-debian
+    restart: always
+    volumes:
+      - ./config/apisix/config.yaml:/usr/local/apisix/conf/config.yaml:ro
+    depends_on:
+      - etcd
+    ##network_mode: host
+    ports:
+      - "9261:9180/tcp"
+      - "80:9080/tcp"   # apisix 公开访问端口
+      - "9262:9091/tcp"
+      - "9263:9443/tcp" # apisix https方式公开访问端口
+      - "9264:9092/tcp"
+    networks:
+      - net-dev
+
+  etcd:
+    image: bitnamilegacy/etcd:3.5.11
+    restart: always
+    volumes:
+      - ./etcd_data:/bitnami/etcd
+    environment:
+      ETCD_ENABLE_V2: "true"
+      ALLOW_NONE_AUTHENTICATION: "yes"
+      ETCD_ADVERTISE_CLIENT_URLS: "http://etcd:2379"
+      ETCD_LISTEN_CLIENT_URLS: "http://0.0.0.0:2379"
+    ports:
+      - "2379:2379/tcp"
+    networks:
+      - net-dev
+
+networks:
+  net-dev:
+    driver: bridge  # 使用桥接网络驱动，默认就是桥接，所以这行可选
